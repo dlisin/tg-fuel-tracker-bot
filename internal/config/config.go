@@ -45,6 +45,7 @@ type BotPreferencesConfig struct {
 type BotTasksConfig struct {
 	NotificationSender NotificationSenderTaskConfig `yaml:"notificationSender"`
 	MonthlyStats       MonthlyStatsTaskConfig       `yaml:"monthlyStats"`
+	YearlyStats        YearlyStatsTaskConfig        `yaml:"yearlyStats"`
 }
 
 type NotificationSenderTaskConfig struct {
@@ -55,6 +56,11 @@ type NotificationSenderTaskConfig struct {
 type MonthlyStatsTaskConfig struct {
 	Enabled  bool   `yaml:"enabled" default:"true"`
 	Schedule string `yaml:"schedule" default:"1 0 1 * *"`
+}
+
+type YearlyStatsTaskConfig struct {
+	Enabled  bool   `yaml:"enabled" default:"true"`
+	Schedule string `yaml:"schedule" default:"0 23 31 12 *"`
 }
 
 type SchedulerConfig struct {
