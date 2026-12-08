@@ -7,6 +7,7 @@ import (
 
 	"github.com/dlisin/tg-fuel-tracker-bot/internal/bot"
 	"github.com/dlisin/tg-fuel-tracker-bot/internal/config"
+	"github.com/dlisin/tg-fuel-tracker-bot/internal/infrastructure/cache"
 	"github.com/dlisin/tg-fuel-tracker-bot/internal/infrastructure/logger"
 	"github.com/dlisin/tg-fuel-tracker-bot/internal/infrastructure/scheduler"
 	"github.com/dlisin/tg-fuel-tracker-bot/internal/infrastructure/storage"
@@ -18,6 +19,7 @@ type App struct {
 	cfg       config.Config
 	logger    *slog.Logger
 	storage   storage.Storage
+	cache     cache.Cache
 	scheduler scheduler.Scheduler
 }
 
@@ -39,6 +41,11 @@ func NewApp() (*App, error) {
 		return nil, fmt.Errorf("unable to create storage: %w", err)
 	}
 
+	appCache, err := cache.New(appLogger, cfg.Cache)
+	if err != nil {
+		return nil, fmt.Errorf("unable to create cache: %w", err)
+	}
+
 	appScheduler, err := scheduler.New(appLogger, cfg.Scheduler)
 	if err != nil {
 		return nil, fmt.Errorf("unable to create scheduler: %w", err)
@@ -48,6 +55,7 @@ func NewApp() (*App, error) {
 		cfg:       *cfg,
 		logger:    appLogger,
 		storage:   appStorage,
+		cache:     appCache,
 		scheduler: appScheduler,
 	}, nil
 }
@@ -64,7 +72,7 @@ func (a *App) Run(ctx context.Context) error {
 	}()
 
 	service := service.NewBotService(a.logger, a.storage.UnitOfWork())
-	telegramBot := bot.New(a.logger, a.cfg.Bot, service, a.scheduler)
+	telegramBot := bot.New(a.logger, a.cfg.Bot, service, a.cache, a.scheduler)
 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {

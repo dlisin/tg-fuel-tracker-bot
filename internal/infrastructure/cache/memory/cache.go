@@ -2,7 +2,10 @@ package memory
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -10,12 +13,12 @@ import (
 )
 
 type entry struct {
-	value     any
+	value     []byte
 	expiresAt time.Time
 }
 
-func (e entry) expired() bool {
-	return time.Now().After(e.expiresAt)
+func (e entry) expired(now time.Time) bool {
+	return !now.Before(e.expiresAt)
 }
 
 type MemoryCache struct {
@@ -23,6 +26,7 @@ type MemoryCache struct {
 	mu      sync.Mutex
 	entries map[string]entry
 	ttl     time.Duration
+	now     func() time.Time
 }
 
 func New(logger *slog.Logger, cfg config.CacheConfig) *MemoryCache {
@@ -32,10 +36,11 @@ func New(logger *slog.Logger, cfg config.CacheConfig) *MemoryCache {
 		),
 		entries: make(map[string]entry),
 		ttl:     cfg.TTL,
+		now:     time.Now,
 	}
 }
 
-func (c *MemoryCache) Get(ctx context.Context, key string) (any, error) {
+func (c *MemoryCache) Get(ctx context.Context, key string, target any) (bool, error) {
 	logger := c.logger.With(
 		slog.String("operation", "Get"),
 		slog.String("key", key),
@@ -47,42 +52,47 @@ func (c *MemoryCache) Get(ctx context.Context, key string) (any, error) {
 	entry, ok := c.entries[key]
 	if !ok {
 		logger.DebugContext(ctx, "entry missing")
-		return nil, nil
+		return false, nil
 	}
 
-	if entry.expired() {
+	if entry.expired(c.now()) {
 		delete(c.entries, key)
 
 		logger.DebugContext(ctx, "entry expired")
 
-		return nil, nil
+		return false, nil
 	}
+
+	value := slices.Clone(entry.value)
 	logger.DebugContext(ctx, "entry found")
 
-	return entry.value, nil
+	if err := json.Unmarshal(value, target); err != nil {
+		return false, fmt.Errorf("unable to unmarshal cached value: %w", err)
+	}
+
+	return true, nil
 }
 
 func (c *MemoryCache) Set(ctx context.Context, key string, value any) error {
 	logger := c.logger.With(
 		slog.String("operation", "Set"),
 		slog.String("key", key),
-		slog.Any("value", value),
 	)
+
+	data, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("unable to marshal cached value: %w", err)
+	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if value == nil {
-		delete(c.entries, key)
-		logger.DebugContext(ctx, "entry deleted")
-	} else {
-		c.entries[key] = entry{
-			value:     value,
-			expiresAt: time.Now().Add(c.ttl),
-		}
-
-		logger.DebugContext(ctx, "entry set")
+	c.entries[key] = entry{
+		value:     slices.Clone(data),
+		expiresAt: c.now().Add(c.ttl),
 	}
+
+	logger.DebugContext(ctx, "entry set")
 
 	return nil
 }

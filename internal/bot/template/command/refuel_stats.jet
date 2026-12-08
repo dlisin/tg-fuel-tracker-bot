@@ -1,5 +1,5 @@
 {{ if Stats }}
-📊 *Стастистика {{ Params.Label }}:*
+📊 *Статистика {{ Params.Label }}:*
 
 • Госномер: _{{ Car.RegNumber }}_
 • Количество заправок: {{ Stats.Entries }}

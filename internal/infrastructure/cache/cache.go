@@ -10,7 +10,7 @@ import (
 )
 
 type Cache interface {
-	Get(ctx context.Context, key string) (any, error)
+	Get(ctx context.Context, key string, target any) (bool, error)
 	Set(ctx context.Context, key string, value any) error
 	Delete(ctx context.Context, key string) error
 }

@@ -62,7 +62,7 @@ func parseListCommandArgs(cmdArgs string) (*listCommandArgs, error) {
 			RegNumber: regNumber,
 			Label:     fmt.Sprintf("за период с %s по %s", from.Format(time.DateOnly), to.Format(time.DateOnly)),
 			From:      from,
-			To:        to,
+			To:        to.AddDate(0, 0, 1).Add(-time.Nanosecond),
 		}, nil
 
 	default:

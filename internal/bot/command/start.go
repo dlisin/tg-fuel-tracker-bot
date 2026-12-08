@@ -48,6 +48,10 @@ func (h *StartCommand) Process(ctx context.Context, msg *models.Message) error {
 				Command:     "refuel_stats",
 				Description: "показать статистику за указанный период",
 			},
+			{
+				Command:     "cancel",
+				Description: "отменить текущее действие",
+			},
 		},
 	})
 	if err != nil {
